@@ -1,0 +1,31 @@
+{
+  "name": "buspulse-backend",
+  "version": "2.1.0",
+  "description": "BusPulse School Transport SaaS — Production Backend",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "lint": "eslint src/"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.43.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.3.1",
+    "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2",
+    "pino": "^9.1.0",
+    "pino-pretty": "^11.1.0",
+    "socket.io": "^4.7.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.13.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
