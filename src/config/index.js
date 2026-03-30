@@ -28,7 +28,7 @@ export const config = {
     url: required('REDIS_URL'),
   },
   cors: {
-    origins: optional('ALLOWED_ORIGINS', 'http://localhost:5173')
+    origins: optional('ALLOWED_ORIGINS', 'http://localhost:5173,https://buspluse-frontend.vercel.app')
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
