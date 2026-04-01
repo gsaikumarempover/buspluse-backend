@@ -34,10 +34,17 @@ const log = createLogger('server');
 const app = express();
 app.set('trust proxy', 1);
 
+function isOriginAllowed(origin) {
+  const normalizedOrigin = origin.replace(/\/+$/, '');
+
+  if (config.cors.origins.includes(normalizedOrigin)) return true;
+  return config.cors.originPatterns.some((pattern) => pattern.test(normalizedOrigin));
+}
+
 const corsOptions = {
   origin(origin, callback) {
     if (!origin) return callback(null, true);
-    if (config.cors.origins.includes(origin)) return callback(null, true);
+    if (isOriginAllowed(origin)) return callback(null, true);
     log.warn({ origin }, 'CORS rejected');
     callback(new Error(`CORS: origin ${origin} not allowed`));
   },

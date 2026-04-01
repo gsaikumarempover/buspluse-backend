@@ -12,6 +12,22 @@ function optional(key, defaultValue) {
   return process.env[key] ?? defaultValue;
 }
 
+function normalizeOrigin(value) {
+  return value.trim().replace(/\/+$/, '');
+}
+
+function parseList(value) {
+  return value
+    .split(',')
+    .map((item) => normalizeOrigin(item))
+    .filter(Boolean);
+}
+
+function wildcardToRegExp(pattern) {
+  const escaped = pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replace(/\*/g, '.*');
+  return new RegExp(`^${escaped}$`);
+}
+
 export const config = {
   port: parseInt(optional('PORT', '4000'), 10),
   nodeEnv: optional('NODE_ENV', 'development'),
@@ -28,10 +44,8 @@ export const config = {
     url: required('REDIS_URL'),
   },
   cors: {
-    origins: optional('ALLOWED_ORIGINS', 'http://localhost:5173,https://buspluse-frontend.vercel.app')
-      .split(',')
-      .map((o) => o.trim())
-      .filter(Boolean),
+    origins: parseList(optional('ALLOWED_ORIGINS', 'http://localhost:5173')),
+    originPatterns: parseList(optional('ALLOWED_ORIGIN_PATTERNS', '')).map((pattern) => wildcardToRegExp(pattern)),
   },
   rateLimiting: {
     windowMs: parseInt(optional('RATE_LIMIT_WINDOW_MS', '60000'), 10),
