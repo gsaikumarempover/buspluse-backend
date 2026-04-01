@@ -335,11 +335,66 @@ export async function getParentAlerts(parentId, tenantId, limit = 20) {
 }
 
 // ─── DRIVER-SPECIFIC ─────────────────────────────────────────────────────────
+const DRIVER_TRIP_SELECT = 'id, status, direction, scheduled_at, started_at, routes(id, name, code), buses(id, license_plate, model)';
+
+function buildDriverTripBaseQuery(db, driverId, tenantId) {
+  return db.from('trips')
+    .select(DRIVER_TRIP_SELECT)
+    .eq('tenant_id', tenantId)
+    .eq('driver_id', driverId);
+}
+
+function buildDriverTripByIdQuery(db, tripId, driverId, tenantId) {
+  return buildDriverTripBaseQuery(db, driverId, tenantId).eq('id', tripId);
+}
+
 export async function getDriverCurrentTrip(driverId, tenantId) {
   const db = getSupabaseClient();
-  return db.from('trips')
-    .select(`id, status, direction, scheduled_at, started_at, routes(id, name, code), buses(id, license_plate, model)`)
-    .eq('tenant_id', tenantId).eq('driver_id', driverId).in('status', ['scheduled', 'active']).order('scheduled_at', { ascending: true }).limit(1).single();
+  const now = new Date();
+  const scheduleLookbackHours = 18;
+  const scheduleLookaheadHours = 24;
+  const scheduledAfter = new Date(now.getTime() - (scheduleLookbackHours * 60 * 60 * 1000)).toISOString();
+  const scheduledBefore = new Date(now.getTime() + (scheduleLookaheadHours * 60 * 60 * 1000)).toISOString();
+
+  const activeResult = await buildDriverTripBaseQuery(db, driverId, tenantId)
+    .eq('status', 'active')
+    .order('started_at', { ascending: false, nullsFirst: false })
+    .order('scheduled_at', { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+  if (activeResult.error || activeResult.data) {
+    return activeResult;
+  }
+
+  return buildDriverTripBaseQuery(db, driverId, tenantId)
+    .eq('status', 'scheduled')
+    .gte('scheduled_at', scheduledAfter)
+    .lte('scheduled_at', scheduledBefore)
+    .order('scheduled_at', { ascending: true, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+}
+
+export async function getDriverStartableTrip(tripId, driverId, tenantId) {
+  const db = getSupabaseClient();
+  const now = new Date();
+  const scheduleLookbackHours = 18;
+  const scheduleLookaheadHours = 24;
+  const scheduledAfter = new Date(now.getTime() - (scheduleLookbackHours * 60 * 60 * 1000)).toISOString();
+  const scheduledBefore = new Date(now.getTime() + (scheduleLookaheadHours * 60 * 60 * 1000)).toISOString();
+
+  const activeResult = await buildDriverTripByIdQuery(db, tripId, driverId, tenantId)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (activeResult.error || activeResult.data) {
+    return activeResult;
+  }
+
+  return buildDriverTripByIdQuery(db, tripId, driverId, tenantId)
+    .eq('status', 'scheduled')
+    .gte('scheduled_at', scheduledAfter)
+    .lte('scheduled_at', scheduledBefore)
+    .maybeSingle();
 }
 
 // ─── GPS LOGS ────────────────────────────────────────────────────────────────

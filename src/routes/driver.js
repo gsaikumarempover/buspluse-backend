@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 import { strictLimiter } from '../middleware/rateLimiter.js';
-import { getDriverCurrentTrip, updateTrip } from '../services/supabase.js';
+import { getDriverCurrentTrip, getDriverStartableTrip, updateTrip } from '../services/supabase.js';
 import { addActiveTrip, removeActiveTrip, clearTripCache } from '../services/redis.js';
 import { dispatchAlert } from '../services/alerts.js';
 import { ok, notFound, serverError, fail } from '../utils/response.js';
@@ -33,6 +33,19 @@ router.get('/current-trip', async (req, res) => {
 router.post('/start-trip', strictLimiter, async (req, res) => {
   const { tripId } = req.body;
   if (!tripId) return fail(res, 'tripId is required');
+
+  const { data: trip, error: tripError } = await getDriverStartableTrip(
+    tripId,
+    req.user.id,
+    req.user.tenantId,
+  );
+  if (tripError) return serverError(res, 'Failed to validate trip', tripError);
+  if (!trip) {
+    return notFound(res, 'Trip is not assigned to this driver or is no longer eligible to start');
+  }
+  if (trip.status === 'active') {
+    return ok(res, { tripId, status: 'active' }, 'Trip is already active');
+  }
 
   const { error: dbError } = await updateTrip(tripId, req.user.tenantId, {
     status: 'active',

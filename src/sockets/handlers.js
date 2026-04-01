@@ -1,7 +1,7 @@
 // src/sockets/handlers.js
 import { enqueueGps } from '../services/gpsQueue.js';
 import { setTripLocation, addActiveTrip, removeActiveTrip, clearTripCache } from '../services/redis.js';
-import { updateTrip, getTripById } from '../services/supabase.js';
+import { updateTrip, getTripById, getDriverStartableTrip } from '../services/supabase.js';
 import { dispatchAlert } from '../services/alerts.js';
 import { checkGeofence } from '../services/geofence.js';
 import { registerTenant } from './broadcastLoop.js';
@@ -44,6 +44,14 @@ export function registerSocketHandlers(socket, io) {
     if (!success) return emitError(socket, 'start_trip', error);
     const { tripId } = data;
     try {
+      const { data: trip, error: tripError } = await getDriverStartableTrip(tripId, userId, tenantId);
+      if (tripError) return emitError(socket, 'start_trip', 'Trip validation failed: ' + tripError.message);
+      if (!trip) return emitError(socket, 'start_trip', 'Trip is not assigned to this driver or is no longer eligible to start');
+      if (trip.status === 'active') {
+        socket.emit('start_trip_ack', { tripId, status: 'active' });
+        return;
+      }
+
       const { error: dbError } = await updateTrip(tripId, tenantId, { status: 'active', started_at: new Date().toISOString() });
       if (dbError) return emitError(socket, 'start_trip', 'DB error: ' + dbError.message);
       await addActiveTrip(tenantId, tripId);

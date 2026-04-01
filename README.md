@@ -33,7 +33,8 @@ ADMIN_BOOTSTRAP_SECRET=your-random-bootstrap-secret
 
 REDIS_URL=rediss://default:password@your-redis-host:6379
 
-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174,https://buspluse-frontend.vercel.app
+ALLOWED_ORIGIN_PATTERNS=https://*.vercel.app
 
 RATE_LIMIT_WINDOW_MS=60000
 RATE_LIMIT_MAX=100
@@ -139,5 +140,6 @@ src/
 ## Notes
 
 - CORS is controlled by `ALLOWED_ORIGINS`.
+- Use `ALLOWED_ORIGIN_PATTERNS` if you need wildcard support such as `https://*.vercel.app`.
 - All `/api` routes pass through the general rate limiter.
 - Socket connections use auth middleware before handlers are registered.
